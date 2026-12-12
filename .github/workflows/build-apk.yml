@@ -1,0 +1,50 @@
+name: Gerar APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: 4.3
+
+jobs:
+  android:
+    name: Exportar APK (Android)
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.3
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Preparar Godot (templates e configurações)
+        run: |
+          mkdir -v -p ~/.local/share/godot/export_templates/ ~/.config/
+          mv /root/.config/godot ~/.config/godot
+          mv /root/.local/share/godot/export_templates/${GODOT_VERSION}.stable ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+
+      - name: Importar recursos
+        run: godot --headless --import || true
+
+      - name: Exportar APK
+        run: |
+          mkdir -v -p build
+          godot --headless --verbose --export-debug "Android" build/ocao.apk
+          ls -la build
+
+      - name: Guardar APK como artefato
+        uses: actions/upload-artifact@v4
+        with:
+          name: ocao-apk
+          path: build/ocao.apk
+
+      - name: Publicar APK na aba Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-${{ github.run_number }}
+          name: O Cão - APK ${{ github.run_number }}
+          body: Baixe o arquivo ocao.apk pelo celular e instale (permita "fontes desconhecidas").
+          files: build/ocao.apk
